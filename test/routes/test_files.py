@@ -75,6 +75,35 @@ def test_download_file_returns_content(client: TestClient, job_files_root: Path)
     assert response.text == "done\n"
 
 
+@pytest.mark.parametrize(
+    ("filename", "content"),
+    [
+        pytest.param("payload.html", "<script>alert(document.domain)</script>", id="html"),
+        pytest.param("image.svg", '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>', id="svg"),
+        pytest.param("result.txt", "done\n", id="text"),
+    ],
+)
+def test_download_file_is_never_rendered_by_a_browser(
+    client: TestClient, job_files_root: Path, filename: str, content: str
+) -> None:
+    """A job file is served as a download that a browser neither sniffs nor runs scripts from.
+
+    A job can write any file. Served inline, an HTML or SVG file would run its scripts on LSO's origin.
+    """
+    job_id = uuid4()
+    job_dir = job_files_root / str(job_id)
+    job_dir.mkdir()
+    (job_dir / filename).write_text(content)
+
+    response = client.get(f"/api/files/{job_id}/{filename}")
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.text == content
+    assert response.headers["content-disposition"].startswith("attachment")
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["content-security-policy"] == "default-src 'none'; sandbox"
+
+
 def test_download_file_in_subdirectory_returns_content(client: TestClient, job_files_root: Path) -> None:
     job_id = uuid4()
     job_dir = job_files_root / str(job_id)
