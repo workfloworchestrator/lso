@@ -34,7 +34,8 @@ class Config(BaseSettings):
     """The set of parameters required for running :term:`LSO`.
 
     Attributes:
-        TESTING (bool, optional): `True` if running in a testing environment, `False` otherwise.
+        TESTING (bool, optional): `True` if running in a testing environment, `False` (the default) otherwise. Makes
+            the thread pool wait for each job to finish inside the request, so never enable it in production.
         ANSIBLE_PLAYBOOKS_ROOT_DIR (str): Absolute path to the location where Ansible playbooks are stored.
         EXECUTABLES_ROOT_DIR (str): Absolute path to the location where executables are stored.
         JOB_FILES_ROOT_DIR (str): Absolute path to the location where per-job output files are stored.
@@ -86,7 +87,7 @@ class Config(BaseSettings):
 
     """
 
-    TESTING: bool = True
+    TESTING: bool = False
     ANSIBLE_PLAYBOOKS_ROOT_DIR: str = "/path/to/ansible/playbooks"
     EXECUTABLES_ROOT_DIR: str = "/path/to/executables"
     JOB_FILES_ROOT_DIR: str = "/path/to/lso_job_files"
