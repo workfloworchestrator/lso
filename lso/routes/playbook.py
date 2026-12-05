@@ -48,6 +48,10 @@ ANSIBLE_ENV = {
     "ANSIBLE_INVENTORY_UNPARSED_WARNING": "False",
     "ANSIBLE_NOCOLOR": "1",
     "ANSIBLE_FORCE_COLOR": "0",
+    # A Python warning is about the interpreter and the libraries Ansible imports, never about the inventory, yet
+    # it lands on stderr with Ansible's own diagnostics. `cryptography` 51 deprecating DSA, which ansible-core
+    # imports, would otherwise turn every inventory into a rejection.
+    "PYTHONWARNINGS": "ignore",
     # Ansible refuses to start unless the locale encoding is UTF-8.
     "LC_ALL": "C.UTF-8",
     "LANG": "C.UTF-8",
