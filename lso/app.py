@@ -23,6 +23,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from lso import environment
 from lso.auth import Authentication, AuthManager, Authorization, IdTokenExtractor
+from lso.config import settings
 from lso.routes.default import router as default_router
 from lso.routes.execute import router as executable_router
 from lso.routes.files import router as files_router
@@ -98,7 +99,11 @@ def create_app() -> LSO:
     app = LSO(docs_url="/api/doc", redoc_url="/api/redoc", openapi_url="/api/openapi.json")
 
     app.add_middleware(
-        CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"]
+        CORSMiddleware,
+        allow_origins=settings.CORS_ALLOW_ORIGINS,
+        allow_credentials=False,
+        allow_methods=["*"],
+        allow_headers=["*"],
     )
 
     app.include_router(default_router, prefix="/api", dependencies=[Depends(authorize)])

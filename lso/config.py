@@ -80,6 +80,9 @@ class Config(BaseSettings):
         LSO_OAUTH2_AUTHORIZATION_ACTIVE (bool, optional): Whether LSO applies an authorization policy to each
             request. Requires `LSO_OAUTH2_ACTIVE`, because a policy with no authenticated caller to judge is
             meaningless.
+        CORS_ALLOW_ORIGINS (list[str], optional): Origins from which a browser may call the API, as a JSON list.
+            Defaults to any origin. Cross-origin requests never carry credentials: callers authenticate with a
+            bearer token, so cookies and other ambient credentials have no place in them.
         LSO_API_KEY (SecretStr | None, optional): A shared secret that callers present as a bearer token. Setting
             it, together with `LSO_OAUTH2_ACTIVE`, is enough to protect a deployment without writing any code.
             Held as a `SecretStr` so it cannot reach a log line or a traceback.
@@ -111,6 +114,7 @@ class Config(BaseSettings):
     EXECUTABLE_TIMEOUT_SEC: int = 300
     ANSIBLE_PLAYBOOK_TIMEOUT_SEC: int = 300
     INVENTORY_VALIDATION_TIMEOUT_SEC: int = 30
+    CORS_ALLOW_ORIGINS: list[str] = ["*"]
     LSO_OAUTH2_ACTIVE: bool = False
     LSO_OAUTH2_AUTHORIZATION_ACTIVE: bool = False
     LSO_API_KEY: SecretStr | None = None
