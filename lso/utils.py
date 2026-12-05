@@ -15,6 +15,7 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Any
 
 from fastapi import HTTPException, status
 from nwastdlib import file_utils
@@ -32,6 +33,28 @@ def get_thread_pool() -> ThreadPoolExecutor:
         _executor = ThreadPoolExecutor(max_workers=settings.MAX_THREAD_POOL_WORKERS)
 
     return _executor
+
+
+def inventory_as_dict(inventory: dict[str, Any] | str) -> dict[str, Any]:
+    """Represent an inventory as a group dictionary, spelling out a bare host string.
+
+    An inventory may be given as a string of newline-separated hostnames. It is always handed to Ansible in this
+    dictionary shape, for validation and execution alike. Given a string, `ansible-runner` reads it as the path of
+    an inventory source whenever a file of that name exists, and Ansible then loads that file, or runs it when it
+    is executable. Converting the string first means each line can only ever name a host.
+
+    Args:
+        inventory (dict[str, Any] | str): The inventory as submitted: a group dictionary, or a host string.
+
+    Returns:
+        The inventory as a group dictionary. A dictionary passes through unchanged.
+
+    """
+    if isinstance(inventory, str):
+        hosts = [line.strip() for line in inventory.splitlines() if line.strip()]
+        return {"all": {"hosts": dict.fromkeys(hosts)}}
+
+    return inventory
 
 
 def resolve_within_root(root_dir: str, name: Path) -> Path:

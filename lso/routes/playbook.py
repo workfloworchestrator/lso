@@ -31,6 +31,7 @@ from pydantic import AfterValidator, BaseModel, HttpUrl
 from lso.config import settings
 from lso.playbook import get_playbook_path, run_playbook
 from lso.schema import InventoryProblem, InventoryValidationReason
+from lso.utils import inventory_as_dict
 
 router = APIRouter()
 
@@ -78,21 +79,6 @@ def _reject(reason: InventoryValidationReason, **details: Any) -> NoReturn:
     problem = InventoryProblem(reason=reason, **details)
     status_code = _REJECTION_STATUS.get(reason, status.HTTP_422_UNPROCESSABLE_CONTENT)
     raise HTTPException(status_code=status_code, detail=problem.model_dump())
-
-
-def _as_group_dict(inventory: dict[str, Any] | str) -> dict[str, Any]:
-    """Represent a bare host string as a group dictionary.
-
-    An inventory may be given as a string of newline-separated hostnames. Ansible only understands that shape
-    through its `ini` inventory plugin, so spelling it out here lets validation pin the `yaml` plugin and stay
-    predictable. Only the copy handed to the validator is converted; what gets passed to `ansible-runner` later is
-    the inventory exactly as it was submitted.
-    """
-    if isinstance(inventory, str):
-        hosts = [line.strip() for line in inventory.splitlines() if line.strip()]
-        return {"all": {"hosts": dict.fromkeys(hosts)}}
-
-    return inventory
 
 
 def _diagnostics(stderr: str, inventory_path: str) -> list[str]:
@@ -154,7 +140,9 @@ def _inventory_validator(inventory: dict[str, Any] | str) -> dict[str, Any] | st
 
     with tempfile.TemporaryDirectory() as workdir:
         inventory_file = Path(workdir) / "inventory"
-        inventory_file.write_text(json.dumps(_as_group_dict(inventory), ensure_ascii=False))
+        # A bare host string is only understood by Ansible's `ini` plugin. Spelling it out as a group dictionary
+        # lets validation pin the `yaml` plugin, and is the same shape that execution hands to Ansible.
+        inventory_file.write_text(json.dumps(inventory_as_dict(inventory), ensure_ascii=False))
 
         # An empty config file, named so Ansible accepts it, keeps the deployer's own ansible.cfg out of the
         # validation result. Pointing `HOME` at the same throwaway directory does the same for ~/.ansible.cfg.

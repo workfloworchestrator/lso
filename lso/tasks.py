@@ -29,6 +29,7 @@ from requests.exceptions import HTTPError
 
 from lso.config import settings
 from lso.schema import ExecutableRunResponse
+from lso.utils import inventory_as_dict
 from lso.worker import RUN_EXECUTABLE, RUN_PLAYBOOK, celery
 
 logger = logging.getLogger(__name__)
@@ -198,7 +199,9 @@ def run_playbook_proc_task(
     try:
         run(
             playbook=playbook_path,
-            inventory=inventory,
+            # Never a string: `ansible-runner` would read one as a path to an inventory file whenever such a file
+            # exists, letting the caller pick any file on the host for Ansible to load or, if executable, run.
+            inventory=inventory_as_dict(inventory),
             extravars=extra_vars,
             event_handler=playbook_event_handler_factory(progress, progress_is_incremental=progress_is_incremental),
             finished_callback=finished_handler,
