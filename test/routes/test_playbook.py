@@ -21,7 +21,6 @@ from fastapi import status
 from fastapi.testclient import TestClient
 
 from lso.config import ExecutorType
-from lso.playbook import get_playbook_path
 from lso.schema import InventoryValidationReason
 from test.utils import temporary_executor
 
@@ -318,4 +317,5 @@ def test_run_playbook_invalid_playbook_path(client: TestClient) -> None:
         rv = client.post("/api/playbook/", json=params)
         assert rv.status_code == status.HTTP_410_GONE
         response = rv.json()
-        assert response["detail"] == f"Filename '{get_playbook_path(Path('invalid.yaml'))}' does not exist."
+        # The caller's own name, never the resolved path that would disclose the server's directory layout.
+        assert response["detail"] == "Filename 'invalid.yaml' does not exist."
