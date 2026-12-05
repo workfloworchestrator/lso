@@ -24,7 +24,7 @@ from uuid import UUID
 
 import requests
 from ansible_runner import Runner, run
-from fastapi import HTTPException
+from fastapi import HTTPException, status
 from requests.exceptions import HTTPError
 
 from lso.config import settings
@@ -36,6 +36,27 @@ logger = logging.getLogger(__name__)
 
 class CallbackFailedError(HTTPException):
     """Exception raised when a callback URL can't be reached."""
+
+
+def _post_callback(callback: str, payload: dict[str, Any], job_id: str) -> None:
+    """POST a result to a callback URL, keeping that URL out of any error raised.
+
+    The orchestrator's callback URLs end in the token that resumes the waiting workflow, and whatever this raises
+    ends up in a log. The errors from `requests` quote the URL, so they are replaced rather than chained.
+
+    Raises:
+        CallbackFailedError: If the callback could not be delivered, or was answered with an error status.
+
+    """
+    try:
+        response = requests.post(callback, json=payload, timeout=settings.REQUEST_TIMEOUT_SEC)
+        response.raise_for_status()
+    except HTTPError as e:
+        detail = f"Callback for job_id={job_id} failed: {e.response.status_code} {e.response.reason}"
+        raise CallbackFailedError(status_code=e.response.status_code, detail=detail) from None
+    except requests.RequestException as e:
+        detail = f"Callback for job_id={job_id} failed: {type(e).__name__}"
+        raise CallbackFailedError(status_code=status.HTTP_502_BAD_GATEWAY, detail=detail) from None
 
 
 def playbook_event_handler_factory(
@@ -116,13 +137,7 @@ class PlaybookFinishedHandler:
             "return_code": int(str(runner.rc)),
         }
 
-        response = requests.post(str(self._callback), json=payload, timeout=settings.REQUEST_TIMEOUT_SEC)
-        try:
-            response.raise_for_status()
-        except HTTPError as e:
-            raise CallbackFailedError(
-                status_code=e.response.status_code, detail=f"{e.response.reason} for url: {e.request.url}"
-            ) from e
+        _post_callback(self._callback, payload, self._job_id)
 
 
 def _post_playbook_failure_callback(callback: str | None, job_id: str, exc: BaseException) -> None:
@@ -148,9 +163,9 @@ def _post_playbook_failure_callback(callback: str | None, job_id: str, exc: Base
         "return_code": -1,
     }
     try:
-        requests.post(str(callback), json=payload, timeout=settings.REQUEST_TIMEOUT_SEC)
-    except requests.RequestException:
-        logger.exception("Failed to POST failure callback for job_id=%s", job_id)
+        _post_callback(callback, payload, job_id)
+    except CallbackFailedError as e:
+        logger.error("Failed to POST failure callback: %s", e.detail)  # noqa: TRY400
 
 
 @celery.task(name=RUN_PLAYBOOK)  # type: ignore[untyped-decorator]
@@ -229,10 +244,4 @@ def run_executable_proc_task(job_id: str, executable_path: str, args: list[str],
             result=result,
         ).model_dump(mode="json")
 
-        response = requests.post(str(callback), json=payload, timeout=settings.REQUEST_TIMEOUT_SEC)
-        try:
-            response.raise_for_status()
-        except HTTPError as e:
-            raise CallbackFailedError(
-                status_code=e.response.status_code, detail=f"{e.response.reason} for url: {e.request.url}"
-            ) from e
+        _post_callback(callback, payload, job_id)

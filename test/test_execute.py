@@ -4,6 +4,7 @@ from uuid import UUID
 
 import pytest
 import responses
+from fastapi import status
 
 from lso.config import ExecutorType
 from lso.execute import get_executable_path, run_executable_async, run_executable_sync
@@ -42,7 +43,9 @@ def test_run_executable_async_threadpool_callback_failure(temp_executable: Path)
         with pytest.raises(CallbackFailedError) as exc:
             run_executable_async(target_exe, [], TEST_CALLBACK_URL)
 
-        assert str(exc.value) == f"500: Internal Server Error for url: {TEST_CALLBACK_URL}"
+        assert exc.value.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
+        assert "failed: 500 Internal Server Error" in str(exc.value)
+        assert TEST_CALLBACK_URL not in str(exc.value)
 
 
 def test_run_executable_async_worker_delay(monkeypatch, temp_executable: Path):
