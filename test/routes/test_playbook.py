@@ -10,7 +10,9 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+import shutil
 import subprocess
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -21,6 +23,7 @@ from fastapi import status
 from fastapi.testclient import TestClient
 
 from lso.config import ExecutorType
+from lso.routes.playbook import INVENTORY_COMMAND
 from lso.schema import InventoryValidationReason
 from test.utils import temporary_executor
 
@@ -277,6 +280,40 @@ def test_playbook_endpoint_inventory_validation_times_out(client: TestClient) ->
 
     assert rv.status_code == status.HTTP_504_GATEWAY_TIMEOUT
     assert rv.json()["detail"]["reason"] == InventoryValidationReason.TIMEOUT
+
+
+def test_inventory_validation_ignores_python_warnings(
+    client: TestClient, mocked_ansible_runner_run: Callable, tmp_path: Path
+) -> None:
+    """A Python warning on the validator's stderr says nothing about the inventory, so it must not reject it.
+
+    `cryptography` 51 deprecated DSA with a warning raised when ansible-core imports it, so every validation run
+    printed one. Stand in for any such library warning with a wrapper that warns, then runs the real command.
+    """
+    real_command = shutil.which(INVENTORY_COMMAND)
+    assert real_command is not None
+    warning_command = tmp_path / INVENTORY_COMMAND
+    warning_command.write_text(
+        f"#!{sys.executable}\n"
+        "import runpy, sys, warnings\n"
+        "warnings.warn('A library that Ansible imports is deprecated', UserWarning, stacklevel=1)\n"
+        f"sys.argv[0] = {real_command!r}\n"
+        f"runpy.run_path({real_command!r}, run_name='__main__')\n"
+    )
+    warning_command.chmod(0o755)
+
+    params = {
+        "playbook_name": "placeholder.yaml",
+        "inventory": {"all": {"hosts": {"host1.local": None}}},
+    }
+
+    with (
+        patch("lso.routes.playbook.shutil.which", return_value=str(warning_command)),
+        patch("lso.tasks.run", new=mocked_ansible_runner_run),
+    ):
+        rv = client.post("/api/playbook/", json=params)
+
+    assert rv.status_code == status.HTTP_201_CREATED, rv.text
 
 
 def test_inventory_validation_ignores_ambient_ansible_config(
