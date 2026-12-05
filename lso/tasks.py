@@ -150,7 +150,7 @@ def _post_playbook_failure_callback(callback: str | None, job_id: str, exc: Base
     try:
         requests.post(str(callback), json=payload, timeout=settings.REQUEST_TIMEOUT_SEC)
     except requests.RequestException:
-        logger.exception("Failed to POST failure callback to %s for job_id=%s", callback, job_id)
+        logger.exception("Failed to POST failure callback for job_id=%s", job_id)
 
 
 @celery.task(name=RUN_PLAYBOOK)  # type: ignore[untyped-decorator]
@@ -176,8 +176,8 @@ def run_playbook_proc_task(
         progress_is_incremental (bool): Whether progress updates include all past progress.
 
     """
-    msg = f"playbook_path: {playbook_path}, callback: {callback}"
-    logger.info(msg)
+    # Callback URLs are not logged: the orchestrator's carry the token that resumes the waiting workflow.
+    logger.info("Running playbook %s for job_id=%s", playbook_path, job_id)
 
     finished_handler = PlaybookFinishedHandler(callback, job_id)
     try:
@@ -218,8 +218,9 @@ def run_executable_proc_task(job_id: str, executable_path: str, args: list[str],
     """
     from lso.execute import run_executable_sync  # noqa: PLC0415
 
-    msg = f"Executing executable: {executable_path} with args: {args}, callback: {callback}"
-    logger.info(msg)
+    # Neither the arguments nor the callback URL are logged: callers pass secrets as arguments, and the
+    # orchestrator's callback URLs carry the token that resumes the waiting workflow.
+    logger.info("Running executable %s for job_id=%s", executable_path, job_id)
     result = run_executable_sync(executable_path, args)
 
     if callback:
