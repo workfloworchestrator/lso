@@ -101,6 +101,8 @@ def test_execute_endpoint_not_found(client: TestClient):
     }
     response = client.post("/api/execute/", json=params)
     assert response.status_code == status.HTTP_410_GONE
+    # The caller's own name, never the resolved path that would disclose the server's directory layout.
+    assert response.json()["detail"] == "Executable 'nonexistent.sh' does not exist."
 
 
 @responses.activate

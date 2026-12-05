@@ -42,7 +42,8 @@ def _executable_path_validator(executable_name: Path) -> Path:
     """
     executable_path = get_executable_path(executable_name)
     if not executable_path.exists():
-        msg = f"Executable '{executable_path}' does not exist."
+        # Name the executable as the caller did: the resolved path would disclose the server's directory layout.
+        msg = f"Executable '{executable_name}' does not exist."
         raise HTTPException(status_code=status.HTTP_410_GONE, detail=msg)
     if not executable_path.is_file():
         msg = f"Executable '{executable_name}' is not a valid file."

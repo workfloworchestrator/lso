@@ -202,7 +202,8 @@ def _playbook_path_validator(playbook_name: Path) -> Path:
     """
     playbook_path = get_playbook_path(playbook_name)
     if not Path.exists(playbook_path):
-        msg = f"Filename '{playbook_path}' does not exist."
+        # Name the playbook as the caller did: the resolved path would disclose the server's directory layout.
+        msg = f"Filename '{playbook_name}' does not exist."
         raise HTTPException(status_code=status.HTTP_410_GONE, detail=msg)
 
     return playbook_path
