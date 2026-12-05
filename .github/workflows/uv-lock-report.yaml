@@ -16,7 +16,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: mw-root/uv-lock-report@v0.15.5
+      # Third-party action handed a token that can write to pull requests: pinned to a commit, so a moved tag
+      # cannot change the code that runs. Renovate keeps the SHA and the version comment in step.
+      - uses: mw-root/uv-lock-report@459802bf235b5ff0ece0c7f8c243084136a6d689 # v0.15.5
         with:
           output-format: "table"
           github-token: ${{ secrets.GITHUB_TOKEN }}
