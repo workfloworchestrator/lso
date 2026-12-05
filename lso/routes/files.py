@@ -27,6 +27,11 @@ from lso.utils import resolve_within_root
 
 router = APIRouter()
 
+_DOWNLOAD_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "default-src 'none'; sandbox",
+}
+
 
 class JobFilesResponse(BaseModel):
     """Response listing the files produced by a job.
@@ -71,7 +76,10 @@ def download_file(job_id: UUID, filename: SafeName) -> FileResponse:
         msg = f"File '{filename}' does not exist for job '{job_id}'"
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=msg)
 
-    return FileResponse(file_path)
+    # A job can write any file, including HTML or SVG. Served inline from LSO's origin, a browser would render it
+    # and run its scripts. These headers make it a download, stop the browser second-guessing the content type,
+    # and sandbox it should it be rendered anyway.
+    return FileResponse(file_path, filename=file_path.name, headers=_DOWNLOAD_HEADERS)
 
 
 @router.delete("/{job_id}/delete", status_code=status.HTTP_204_NO_CONTENT)
