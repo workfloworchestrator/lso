@@ -140,8 +140,6 @@ def _inventory_validator(inventory: dict[str, Any] | str) -> dict[str, Any] | st
 
     with tempfile.TemporaryDirectory() as workdir:
         inventory_file = Path(workdir) / "inventory"
-        # A bare host string is only understood by Ansible's `ini` plugin. Spelling it out as a group dictionary
-        # lets validation pin the `yaml` plugin, and is the same shape that execution hands to Ansible.
         inventory_file.write_text(json.dumps(inventory_as_dict(inventory), ensure_ascii=False))
 
         # An empty config file, named so Ansible accepts it, keeps the deployer's own ansible.cfg out of the
