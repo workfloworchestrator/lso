@@ -11,6 +11,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -138,3 +139,66 @@ def test_run_playbook_result_callback_failure_not_double_posted(monkeypatch: pyt
 
     # Exactly one POST — the result callback. No spurious second failure callback.
     responses.assert_call_count(TEST_CALLBACK_URL, 1)
+
+
+PLAYBOOK_ON_ALL_HOSTS = """\
+- hosts: all
+  connection: local
+  gather_facts: false
+  tasks:
+    - ansible.builtin.debug:
+        msg: "ran against {{ inventory_hostname }}"
+"""
+
+
+def _inventory_data_file(tmp_path: Path) -> Path:
+    path = tmp_path / "inventory.ini"
+    path.write_text("host-read-from-file\n")
+    return path
+
+
+def _inventory_script(tmp_path: Path) -> Path:
+    path = tmp_path / "inventory.sh"
+    marker = tmp_path / "script-was-executed"
+    path.write_text(f'#!/bin/sh\ntouch {marker}\necho \'{{"all": {{"hosts": ["host-read-from-file"]}}}}\'\n')
+    path.chmod(0o755)
+    return path
+
+
+def _inventory_directory(tmp_path: Path) -> Path:
+    path = tmp_path / "inventory.d"
+    path.mkdir()
+    _inventory_data_file(path)
+    return path
+
+
+@responses.activate
+@pytest.mark.parametrize(
+    "make_inventory_source",
+    [
+        pytest.param(_inventory_data_file, id="data-file"),
+        pytest.param(_inventory_script, id="executable-file"),
+        pytest.param(_inventory_directory, id="directory"),
+    ],
+)
+def test_string_inventory_is_never_read_as_a_path(
+    tmp_path: Path, make_inventory_source: Callable[[Path], Path]
+) -> None:
+    """A string inventory naming an existing path is a hostname, never an inventory source to load or run.
+
+    Handed a string, `ansible-runner` passes it to Ansible as an inventory source whenever a file of that name
+    exists. Ansible then reads that file, or runs it as an inventory script when it is executable, so a caller
+    could make the server load or execute any file on the host. The run must target the string as one host.
+    """
+    source = make_inventory_source(tmp_path)
+    playbook = tmp_path / "playbook.yaml"
+    playbook.write_text(PLAYBOOK_ON_ALL_HOSTS)
+    callback = responses.post(TEST_CALLBACK_URL)
+    run_playbook_proc_task(
+        "job-id", str(playbook), {}, str(source), TEST_CALLBACK_URL, None, progress_is_incremental=True
+    )
+
+    output = json.loads(callback.calls[0].request.body)["output"]
+    assert not (tmp_path / "script-was-executed").exists()
+    assert not any("host-read-from-file" in line for line in output), output
+    assert any(f"ran against {source}" in line for line in output), output

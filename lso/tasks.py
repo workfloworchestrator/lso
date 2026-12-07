@@ -153,6 +153,20 @@ def _post_playbook_failure_callback(callback: str | None, job_id: str, exc: Base
         logger.exception("Failed to POST failure callback to %s for job_id=%s", callback, job_id)
 
 
+def _inventory_as_dict(inventory: dict[str, Any] | str) -> dict[str, Any]:
+    """Represent an inventory as a group dictionary, spelling out a bare host string.
+
+    Given a string, `ansible-runner` reads it as the path of an inventory source whenever a file of that name exists,
+    and Ansible then loads that file, or runs it when it is executable. Converting the string first means each line
+    can only ever name a host.
+    """
+    if isinstance(inventory, str):
+        hosts = [line.strip() for line in inventory.splitlines() if line.strip()]
+        return {"all": {"hosts": dict.fromkeys(hosts)}}
+
+    return inventory
+
+
 @celery.task(name=RUN_PLAYBOOK)  # type: ignore[untyped-decorator]
 def run_playbook_proc_task(
     job_id: str,
@@ -183,7 +197,9 @@ def run_playbook_proc_task(
     try:
         run(
             playbook=playbook_path,
-            inventory=inventory,
+            # Never a string: `ansible-runner` would read one as a path to an inventory file whenever such a
+            # file exists, letting the caller pick any file on the host for Ansible to load or, if executable, run.
+            inventory=_inventory_as_dict(inventory),
             extravars=extra_vars,
             event_handler=playbook_event_handler_factory(progress, progress_is_incremental=progress_is_incremental),
             finished_callback=finished_handler,
