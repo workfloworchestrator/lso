@@ -153,8 +153,6 @@ def run_playbook_proc_task(
     logger.info(msg)
     run(
         playbook=playbook_path,
-        # Never a string: `ansible-runner` would read one as a path to an inventory file whenever such a
-        # file exists, letting the caller pick any file on the host for Ansible to load or, if executable, run.
         inventory=_inventory_as_dict(inventory),
         extravars=extra_vars,
         event_handler=playbook_event_handler_factory(progress, progress_is_incremental=progress_is_incremental),
