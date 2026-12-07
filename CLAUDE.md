@@ -63,4 +63,8 @@ touching it.
 
 - Ruff with a near-maximal rule set, line length 120, relative imports banned, docstrings required outside `test/`.
 - Vale lints prose in `docs/` **and** in `lso/` docstrings (`.vale.ini`), so docstrings are held to a style guide.
-- `develop` is the default branch; `main` is what the release/docs workflows watch.
+- `main` is the default branch and what the release/docs workflows watch. Older majors are maintained on
+  `release/<major>.<minor>` branches (`release/2.4`, `release/3.0`, `release/4.2`); backport a fix there and
+  release from that branch. Only `main` is branch-protected (one approving review, linear history).
+- Security fixes go through a private GitHub advisory. Its **Merge pull request(s)** button makes a merge
+  commit, which `main`'s linear-history rule blocks, so land the reviewed commits as a fast-forward instead.
