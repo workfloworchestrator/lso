@@ -16,7 +16,7 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
-      - uses: vale-cli/vale-action@v3.0.0
+      - uses: vale-cli/vale-action@v3.0.1
         with:
           files: "docs/,lso/"
           separator: ","

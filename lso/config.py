@@ -13,7 +13,7 @@
 
 """Module for loading and managing configuration settings for the LSO app.
 
-Uses `pydantic`'s `BaseSettings` to load settings from environment variables.
+Uses Pydantic `BaseSettings` to load settings from environment variables.
 """
 
 import os
